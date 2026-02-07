@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sigma Clicker: Evolution</title>
+    <style>
+        :root {
+            --primary: #ff00ff;
+            --secondary: #39ff14;
+            --bg: #000;
+            --card: #111;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Arial Black', sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: white;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Top Bar Stats */
+        .stats-header {
+            background: linear-gradient(to bottom, #222, transparent);
+            padding: 20px;
+            text-align: center;
+            z-index: 10;
+        }
+
+        #brainrot-count {
+            font-size: 2.5rem;
+            color: var(--secondary);
+            text-shadow: 0 0 15px var(--secondary);
+            display: block;
+        }
+
+        .per-second {
+            color: #aaa;
+            font-size: 0.9rem;
+        }
+
+        /* Main Game Area */
+        .game-main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .click-target {
+            width: 200px;
+            height: 200px;
+            cursor: pointer;
+            transition: transform 0.1s;
+            position: relative;
+            z-index: 5;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 8rem;
+        }
+
+        .click-target:active {
+            transform: scale(0.9);
+        }
+
+        .evolution-title {
+            margin-top: 20px;
+            font-size: 1.5rem;
+            color: var(--primary);
+            text-transform: uppercase;
+        }
+
+        /* Upgrades Panel (Bottom) */
+        .upgrades-panel {
+            background: var(--card);
+            height: 250px;
+            border-top: 3px solid var(--primary);
+            overflow-y: auto;
+            padding: 15px;
+            display: grid;
+            gap: 10px;
+        }
+
+        .upgrade-item {
+            background: #222;
+            padding: 12px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border: 1px solid #333;
+            cursor: pointer;
+        }
+
+        .upgrade-item:hover {
+            border-color: var(--secondary);
+        }
+
+        .upgrade-item.disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .upgrade-info h4 { font-size: 1rem; color: var(--secondary); }
+        .upgrade-info p { font-size: 0.7rem; color: #888; }
+
+        .price-tag {
+            background: var(--primary);
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 0.9rem;
+        }
+
+        /* Floating Text */
+        .float-text {
+            position: absolute;
+            pointer-events: none;
+            color: var(--secondary);
+            font-weight: bold;
+            animation: floatUp 1s forwards;
+            z-index: 20;
+        }
+
+        @keyframes floatUp {
+            0% { transform: translateY(0) opacity(1); }
+            100% { transform: translateY(-100px); opacity: 0; }
+        }
+
+        /* Achievements Popup */
+        #toast {
+            position: fixed;
+            top: -100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--secondary);
+            color: black;
+            padding: 10px 20px;
+            border-radius: 0 0 10px 10px;
+            transition: top 0.5s;
+            z-index: 100;
+        }
+
+        /* Background Vibrations */
+        .shake {
+            animation: shakeScreen 0.1s infinite;
+        }
+
+        @keyframes shakeScreen {
+            0% { transform: translate(1px, 1px); }
+            50% { transform: translate(-1px, -2px); }
+            100% { transform: translate(1px, 1px); }
+        }
+    </style>
+</head>
+<body id="body">
+
+    <div id="toast">ACHIEVEMENT UNLOCKED! 🗿</div>
+
+    <div class="stats-header">
+        <span id="brainrot-count">0</span>
+        <span class="per-second">Brainrot / detik: <span id="bps-val">0</span></span>
+    </div>
+
+    <div class="game-main" id="click-area">
+        <div class="click-target" id="main-btn">👤</div>
+        <div class="evolution-title" id="evo-name">Warga Biasa</div>
+        <div style="font-size: 0.8rem; color: #555; margin-top: 5px;">KLIK UNTUK MENDAPATKAN RIZZ</div>
+    </div>
+
+    <div class="upgrades-panel">
+        <div class="upgrade-item" onclick="buyUpgrade('autoClicker')">
+            <div class="upgrade-info">
+                <h4>Skibidi Toilet</h4>
+                <p>Otomatis menghasilkan 1 Brainrot/detik</p>
+            </div>
+            <div class="price-tag" id="price-autoClicker">15</div>
+        </div>
+
+        <div class="upgrade-item" onclick="buyUpgrade('multiplier')">
+            <div class="upgrade-info">
+                <h4>Gaya Mewing</h4>
+                <p>Klik memberikan +1 Brainrot</p>
+            </div>
+            <div class="price-tag" id="price-multiplier">50</div>
+        </div>
+
+        <div class="upgrade-item" onclick="buyUpgrade('megaFarm')">
+            <div class="upgrade-info">
+                <h4>Fanum Tax</h4>
+                <p>Pajak aura: +10 Brainrot/detik</p>
+            </div>
+            <div class="price-tag" id="price-megaFarm">500</div>
+        </div>
+    </div>
+
+    <script>
+        let brainrot = 0;
+        let bps = 0; // Brainrot per second
+        let clickPower = 1;
+        
+        const upgrades = {
+            autoClicker: { cost: 15, power: 1, count: 0 },
+            multiplier: { cost: 50, power: 1, count: 0 },
+            megaFarm: { cost: 500, power: 10, count: 0 }
+        };
+
+        const evolutions = [
+            { threshold: 0, name: "Warga Biasa", emoji: "👤" },
+            { threshold: 100, name: "Mewing Novice", emoji: "🤫" },
+            { threshold: 500, name: "Rizzler Junior", emoji: "😏" },
+            { threshold: 2000, name: "Skibidi Ohio", emoji: "🚽" },
+            { threshold: 5000, name: "Sigma Male", emoji: "🗿" },
+            { threshold: 15000, name: "Giga Chad", emoji: "🧔" },
+            { threshold: 50000, name: "TITAN SPEAKERMAN", emoji: "🔊" }
+        ];
+
+        let currentEvoIndex = 0;
+
+        const mainBtn = document.getElementById('main-btn');
+        const countDisplay = document.getElementById('brainrot-count');
+        const bpsDisplay = document.getElementById('bps-val');
+        const evoDisplay = document.getElementById('evo-name');
+        const clickArea = document.getElementById('click-area');
+
+        // Click Event
+        mainBtn.addEventListener('click', (e) => {
+            brainrot += clickPower;
+            updateDisplay();
+            createFloatText(e.clientX, e.clientY, `+${clickPower}`);
+            checkEvolution();
+            
+            // Visual feedback
+            mainBtn.style.transform = "scale(0.8)";
+            setTimeout(() => mainBtn.style.transform = "scale(1)", 50);
+        });
+
+        function createFloatText(x, y, text) {
+            const el = document.createElement('div');
+            el.className = 'float-text';
+            el.textContent = text;
+            el.style.left = `${x}px`;
+            el.style.top = `${y}px`;
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 1000);
+        }
+
+        function buyUpgrade(type) {
+            const up = upgrades[type];
+            if (brainrot >= up.cost) {
+                brainrot -= up.cost;
+                up.count++;
+                
+                if (type === 'multiplier') {
+                    clickPower += 1;
+                } else {
+                    bps += up.power;
+                }
+                
+                up.cost = Math.floor(up.cost * 1.5);
+                document.getElementById(`price-${type}`).textContent = up.cost;
+                updateDisplay();
+                showToast(`Upgrade ${type} Dibeli!`);
+            }
+        }
+
+        function updateDisplay() {
+            countDisplay.textContent = Math.floor(brainrot);
+            bpsDisplay.textContent = bps;
+            
+            // Disable buttons if not enough money
+            for (let key in upgrades) {
+                const btn = document.getElementById(`price-${key}`).parentElement;
+                if (brainrot < upgrades[key].cost) {
+                    btn.classList.add('disabled');
+                } else {
+                    btn.classList.remove('disabled');
+                }
+            }
+        }
+
+        function checkEvolution() {
+            for (let i = evolutions.length - 1; i >= 0; i--) {
+                if (brainrot >= evolutions[i].threshold && i > currentEvoIndex) {
+                    currentEvoIndex = i;
+                    evoDisplay.textContent = evolutions[i].name;
+                    mainBtn.textContent = evolutions[i].emoji;
+                    showToast(`EVOLUSI: ${evolutions[i].name}!`);
+                    triggerEvolutionEffect();
+                    break;
+                }
+            }
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.style.top = "0";
+            setTimeout(() => toast.style.top = "-100px", 2000);
+        }
+
+        function triggerEvolutionEffect() {
+            document.getElementById('body').classList.add('shake');
+            setTimeout(() => {
+                document.getElementById('body').classList.remove('shake');
+            }, 500);
+        }
+
+        // Game Loop (Auto Clicker)
+        setInterval(() => {
+            if (bps > 0) {
+                brainrot += bps / 10; // Update 10x per second for smoothness
+                updateDisplay();
+                checkEvolution();
+            }
+        }, 100);
+
+    </script>
+</body>
+</html>
